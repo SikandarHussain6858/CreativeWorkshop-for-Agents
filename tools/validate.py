@@ -87,10 +87,11 @@ for group in GROUPS:
 
 # 2. the no-coupling rule: no machine imports another machine, or reaches into the repo
 forbidden = {name.replace("-", "_") for name in machines} | set(GROUPS) | {"assembly", "spec"}
-provider_names = {
-    name.replace("-", "_") for name, folder in machines.items()
+provider_machines = {
+    name for name, folder in machines.items()
     if os.path.basename(os.path.dirname(folder)) == "providers"
 }
+provider_names = {name.replace("-", "_") for name in provider_machines}
 for name, folder in machines.items():
     manifest = load(os.path.join(folder, "machine.yaml"))
     package = (manifest.get("upstream") or {}).get("package") or ""
@@ -108,7 +109,10 @@ for name, folder in machines.items():
                 top = mod.split(".")[0]
                 # A root import can name the installed upstream package shared by two providers.
                 upstream_package = (
-                    isinstance(node, ast.Import) and mod == upstream_module and mod in provider_names
+                    name in provider_machines
+                    and isinstance(node, ast.Import)
+                    and mod == upstream_module
+                    and mod in provider_names
                 )
                 if top in forbidden and top != name.replace("-", "_") and not upstream_package:
                     problems.append(f"{os.path.relpath(py, ROOT)}: imports {mod!r}; machines may only depend on contracts")
