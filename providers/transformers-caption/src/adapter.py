@@ -64,7 +64,13 @@ def invoke(params):
         raise LookupError(f"{PROVIDER} does not implement {capability}")
 
     with Image.open(params["inputs"]["image"]["path"]) as opened:
-        image = ImageOps.exif_transpose(opened).convert("RGB")
+        image = ImageOps.exif_transpose(opened)
+        if image.has_transparency_data:
+            foreground = image.convert("RGBA")
+            image = Image.new("RGB", foreground.size, "white")
+            image.paste(foreground, mask=foreground.getchannel("A"))
+        else:
+            image = image.convert("RGB")
     caption = _caption(image)
 
     output_dir = Path(params["output_dir"])

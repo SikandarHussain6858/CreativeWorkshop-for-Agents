@@ -90,6 +90,40 @@ class TestCaptionAdapter(unittest.TestCase):
         self.model.eval.assert_called_once_with()
         self.assertEqual(self.model.generate.call_count, 2)
 
+    def test_transparent_png_uses_white_after_exif_orientation(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        prepared = []
+        for hidden in (0, 255):
+            path = self.root / f"transparent-{hidden}.png"
+            image = Image.new("RGBA", (3, 2), (hidden, hidden, hidden, 0))
+            image.putpixel((0, 0), (0, 0, 0, 255))
+            image.putpixel((2, 1), (0, 0, 0, 128))
+            image.save(path, exif=exif)
+
+            adapter.invoke(self._params(path))
+            prepared.append(self.processor.call_args.kwargs["images"])
+
+        black_hidden, white_hidden = prepared
+        self.assertEqual(black_hidden.tobytes(), white_hidden.tobytes())
+        self.assertEqual((black_hidden.mode, black_hidden.size), ("RGB", (2, 3)))
+        self.assertEqual(black_hidden.getpixel((1, 0)), (0, 0, 0))
+        self.assertEqual(black_hidden.getpixel((0, 0)), (255, 255, 255))
+        self.assertEqual(black_hidden.getpixel((0, 2)), (127, 127, 127))
+
+    def test_palette_transparency_uses_white(self):
+        path = self.root / "palette.png"
+        image = Image.new("P", (2, 1))
+        image.putpalette([0, 0, 0, 255, 0, 0])
+        image.putpixel((1, 0), 1)
+        image.save(path, transparency=1)
+
+        adapter.invoke(self._params(path))
+
+        prepared = self.processor.call_args.kwargs["images"]
+        self.assertEqual(prepared.getpixel((0, 0)), (0, 0, 0))
+        self.assertEqual(prepared.getpixel((1, 0)), (255, 255, 255))
+
     def test_empty_caption_does_not_write_an_output(self):
         image = self.root / "image.png"
         Image.new("RGB", (16, 12)).save(image)

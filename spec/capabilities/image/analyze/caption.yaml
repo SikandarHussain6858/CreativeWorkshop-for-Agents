@@ -1,6 +1,6 @@
 capability: image.analyze.caption
 version: 1.0.0
-summary: Describe the visual content of a single image in plain English.
+summary: Describe the visual content of a single image in plain English. Transparent areas are composited onto white before captioning.
 inputs:
   image: { type: Image, primary: true }
 outputs:

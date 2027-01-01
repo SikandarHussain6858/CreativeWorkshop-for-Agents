@@ -750,6 +750,23 @@ class Decoupling(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("imports 'store_cas_fs'", result.stdout)
 
+    def test_shared_provider_package_allows_only_the_declared_root_import(self):
+        with validation_checkout() as root:
+            sample = os.path.join(root, "providers", "transformers-caption", "src", "_imports.py")
+            with open(sample, "w", encoding="utf-8") as f:
+                f.write("import transformers\n")
+            allowed = validate(root)
+            self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
+
+            with open(sample, "w", encoding="utf-8") as f:
+                f.write("import transformers\nimport transformers.models\nimport spandrel\n")
+            forbidden = validate(root)
+
+        self.assertEqual(forbidden.returncode, 1, forbidden.stdout + forbidden.stderr)
+        self.assertIn("imports 'transformers.models'", forbidden.stdout)
+        self.assertIn("imports 'spandrel'", forbidden.stdout)
+        self.assertNotIn("imports 'transformers'", forbidden.stdout)
+
 
 class Coverage(unittest.TestCase):
     """The goal is coverage of utilities: one implementation each, tools never visible."""
